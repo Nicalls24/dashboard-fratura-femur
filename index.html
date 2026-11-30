@@ -75,6 +75,9 @@ select.farol{width:100%;font-weight:700;font-size:12px}
 .intsel{width:100%;font-weight:800;border-radius:20px;text-align:center;padding:5px 8px}.intsel.sim{background:#16a97a33;color:#5ff0c0}.intsel.nao{background:#ffffff14;color:#c7d6ff}
 select{color-scheme:dark}select option{background:#0b1536;color:#e8eeff}select option:checked{background:#2a4db8;color:#fff}
 input[type=date],input[type=datetime-local]{color-scheme:dark}
+[hidden]{display:none!important}
+.cp{cursor:copy;border-radius:4px}.cp:hover{text-decoration:underline dotted;text-underline-offset:3px}.sin{width:100%;font-family:Consolas,monospace;font-weight:700}
+#dlgN{width:min(700px,95vw);max-height:92vh;overflow:auto}.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.fgrid .full{grid-column:1/-1}@media(max-width:700px){.fgrid{grid-template-columns:1fr}}
 .saved{font-size:10.5px;color:var(--ok);height:12px}.ed{color:#8fb0ff;cursor:pointer;text-decoration:none;font-size:11px}
 .act .btn{padding:7px 10px;font-size:12px;width:100%}
 .empty{padding:40px;text-align:center;color:var(--mut)}
@@ -166,6 +169,7 @@ body{background:radial-gradient(900px 380px at 62% -60px,#6a0f2a66,transparent),
     <input class="search" id="fBusca" placeholder="Buscar por nome, atendimento, senha, carteira ou unidade...">
     <span class="pill" id="cnt"></span>
     <button class="btn p" id="btnImp">⬆ Importar planilha</button>
+    <button class="btn" id="btnNovo">➕ Inserir paciente</button>
     <button class="btn" id="btnAll">📋 Copiar mensagens</button>
     <input type="file" id="file" accept=".xlsx" hidden>
   </div>
@@ -190,6 +194,26 @@ body{background:radial-gradient(900px 380px at 62% -60px,#6a0f2a66,transparent),
 
 <dialog id="dlg"><b id="dT">Mensagem</b><div class="sub" style="margin:8px 0">Revise e copie para enviar.</div><textarea id="dTx" readonly></textarea>
   <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end"><button class="btn" id="dWa" style="background:#16a34a;border-color:#16a34a">WhatsApp</button><button class="btn p" id="dCp">Copiar</button><button class="btn" id="dX">Fechar</button></div></dialog>
+
+<dialog id="dlgN"><b>➕ Inserir paciente manualmente</b>
+  <div class="sub" style="margin:6px 0 2px">Campos com * são obrigatórios. O paciente entra como Autorizado e segue as mesmas regras de SLA e farol.</div>
+  <div class="fgrid">
+    <label>Unidade *<select id="nUnid"></select></label>
+    <label>Setor (opcional)<input id="nSetor" placeholder="Ex.: POSTO 10 - HAS"></label>
+    <label>Paciente *<input id="nPac" placeholder="Nome completo"></label>
+    <label>Atendimento *<input id="nAt" inputmode="numeric" placeholder="Somente números"></label>
+    <label>Idade (anos)<input id="nIdade" type="number" min="0" max="120"></label>
+    <label>Carteira usuário<input id="nCart"></label>
+    <label>Convênio<input id="nConv"></label>
+    <label>Senha<input id="nSenha" placeholder="Ex.: AU1620475"></label>
+    <label>Código do procedimento *<select id="nCod"></select></label>
+    <label>Restrição<select id="nRes"><option value="">—</option><option>COM RESTRICAO</option><option>SEM RESTRICAO</option></select></label>
+    <label class="full">Procedimento<input id="nProc" value="FRATURAS DE FEMUR - TRATAMENTO CIRURGICO"></label>
+    <label>Solicitação<input type="datetime-local" id="nSol"></label>
+    <label>Autorização *<input type="datetime-local" id="nAut"></label>
+    <label>Realização<input type="datetime-local" id="nExe"></label>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button class="btn" id="nCancel">Cancelar</button><button class="btn p" id="nSave">Salvar paciente</button></div></dialog>
 
 <dialog id="dlgF"><b id="fT">Farol</b>
   <div class="note" id="fNote"></div>
@@ -437,8 +461,8 @@ function render(){
     const cobS=cb?`<span class="cob ${cb.k}">${cb.k==='nao'?'❌ ':cb.k==='sim'?'✅ ':'⚠ '}${cb.t}</span><div class="sub">${esc(r.farol||'')}${cb.d?' · '+esc(cb.d):''}</div>`:'<span class="sub">Sem justificativa no farol</span>';
     return `<div class="row s-${cls} ${c.late?'late':''} ${open?'open':''}" data-id="${r.id}">
       <div class="rs">
-        <div><div class="nm" style="font-size:13px">${esc(unidade(r))}</div><div class="sub">Filial ${r.filial??''}</div></div>
-        <div><div class="nm">${esc(r.paciente)}${isNovo(r)?'<span class="chip new">NOVO</span>':''}</div><div style="margin-top:4px">${r.idade?'<span class="idade">'+esc(r.idade)+'</span>':''}<span class="cart">${esc(r.carteira||'')}</span></div></div>
+        <div><div class="nm" style="font-size:13px"><span class="cp" data-cp="${esc(unidade(r))}" title="Clique para copiar">${esc(unidade(r))}</span></div><div class="sub">Filial ${r.filial??''}</div></div>
+        <div><div class="nm"><span class="cp" data-cp="${esc(r.paciente)}" title="Clique para copiar">${esc(r.paciente)}</span>${isNovo(r)?'<span class="chip new">NOVO</span>':''}</div><div style="margin-top:4px">${r.idade?'<span class="idade">'+esc(r.idade)+'</span>':''}<span class="cart">${esc(r.carteira||'')}</span></div></div>
         <div><span class="badge b-${cls}">${c.status}</span></div>
         <div>${tempoS}</div>
         <div>${cobS}</div>
@@ -447,8 +471,8 @@ function render(){
       <div class="rd">
         <div class="g4">
           <div class="mc"><span class="lb">Procedimento</span><b>${esc(r.procedimento)}</b><span class="sub">${esc(r.restricao||'')}</span></div>
-          <div class="mc"><span class="lb">Atendimento</span><span class="mono">${esc(r.atendimento)}</span></div>
-          <div class="mc"><span class="lb">Senha</span><span class="mono" style="font-size:13px"><span class="sdot ${/COM/i.test(r.restricao||'')?'c':''}"></span>${esc(r.senha||'—')}</span></div>
+          <div class="mc"><span class="lb">Atendimento</span><span class="mono cp" data-cp="${esc(r.atendimento)}" title="Clique para copiar">${esc(r.atendimento)}</span></div>
+          <div class="mc"><span class="lb">Senha</span><span class="sv"><span class="mono ${r.senha?'cp':''}" style="font-size:13px" ${r.senha?`data-cp="${esc(r.senha)}" title="Clique para copiar"`:''}><span class="sdot ${/COM/i.test(r.restricao||'')?'c':''}"></span>${esc(r.senha||'—')}</span> <a class="ed sedit">✎ ${r.senha?'editar':'inserir'}</a></span><input class="sin" data-f="senha" value="${esc(r.senha||'')}" placeholder="Digite a senha" hidden></div>
           <div class="mc"><span class="lb">Internado</span><select class="intsel ${r.internado==='Sim'?'sim':r.internado==='Não'?'nao':''}"><option value="">—</option><option ${r.internado==='Sim'?'selected':''}>Sim</option><option ${r.internado==='Não'?'selected':''}>Não</option></select></div>
           <div class="mc"><span class="lb">Eletivo</span><select class="intsel elsel ${r.eletivo==='Sim'?'sim':r.eletivo==='Não'?'nao':''}"><option value="">—</option><option ${r.eletivo==='Sim'?'selected':''}>Sim</option><option ${r.eletivo==='Não'?'selected':''}>Não</option></select></div>
         </div>
@@ -483,8 +507,11 @@ async function salvar(el){
   if(isD){ if((r[f]?r[f].slice(0,16):'')===el.value) return;
     const set=new Set((r.datas_editadas||'').split(',').filter(Boolean)); set.add(f);
     body={[f]:el.value?el.value+':00':null,datas_editadas:[...set].join(',')}; }
+  else if(f==='senha'){ const v=el.value.trim().toUpperCase(); if((r.senha||'')===v) return;
+    const set=new Set((r.datas_editadas||'').split(',').filter(Boolean)); set.add('senha');   // senha digitada à mão não é sobrescrita pela planilha
+    body={senha:v||null,datas_editadas:[...set].join(',')}; }
   else { if((r[f]||'')===el.value) return; body={[f]:el.value.trim()||null,atualizacao_em:new Date().toISOString()}; }
-  if(await patchRow(id,body)){ if(isD) render(); else {const sv=el.parentElement.querySelector('.saved'); if(sv){sv.textContent='✓ salvo';setTimeout(()=>sv.textContent='',2000);}} }
+  if(await patchRow(id,body)){ if(isD||f==='senha') render(); else {const sv=el.parentElement.querySelector('.saved'); if(sv){sv.textContent='✓ salvo';setTimeout(()=>sv.textContent='',2000);}} }
 }
 // farol de acionamento
 function abrirFarol(id,opt){
@@ -523,8 +550,10 @@ async function importar(file){
     const itens=[...uni.values()];
     if(!itens.length){toast('Nenhum paciente de fêmur encontrado ('+urgS+' com Fl.Urgência = S).',true);return;}
     const key=r=>[r.atendimento,r.cod_procedimento,r.setor].join('|'), exist=new Map(DATA.map(r=>[key(r),r]));
+    const manual=new Map(DATA.filter(r=>r.setor==='').map(r=>[r.atendimento+'|'+r.cod_procedimento,r]));   // pacientes inseridos à mão (sem setor)
     const lote=new Date().toISOString(), grupos={}; let nNovos=0;
-    itens.forEach(i=>{const k=key(i),vazio=i._ae_vazio;delete i._ae_vazio;const ex=exist.get(k);
+    itens.forEach(i=>{let k=key(i),vazio=i._ae_vazio;delete i._ae_vazio;let ex=exist.get(k);
+      if(!ex){const m=manual.get(i.atendimento+'|'+i.cod_procedimento); if(m){ex=m;i.setor='';k=key(i);}}   // mesma pessoa já inserida manualmente: atualiza o mesmo registro
       if(!ex){i.lote_importacao=lote;nNovos++;}
       else { if(vazio) delete i.data_solicitacao;
         (ex.datas_editadas||'').split(',').filter(Boolean).forEach(f=>delete i[f]); }   // não sobrescreve datas alteradas à mão
@@ -571,12 +600,45 @@ $('rows').addEventListener('change',e=>{
   if(t.dataset.f) salvar(t);});
 $('rows').addEventListener('click',e=>{
   const row=e.target.closest('.row'); if(!row) return;
+  const cp=e.target.closest('[data-cp]'); if(cp){const v=cp.dataset.cp; copiar(v).then(()=>toast('✓ Copiado: '+v)); return;}
+  if(e.target.classList.contains('sedit')){const sv=e.target.closest('.sv'),inp=row.querySelector('.sin'); sv.hidden=true; inp.hidden=false; inp.focus(); inp.select(); return;}
   if(e.target.closest('.rs')){const id=+row.dataset.id;row.classList.toggle('open');row.classList.contains('open')?OPEN.add(id):OPEN.delete(id);return;}
   if(e.target.closest('.bm')) abrirMsg(+row.dataset.id);
   if(e.target.classList.contains('fedit')){const r=DATA.find(x=>x.id===+row.dataset.id);abrirFarol(r.id,r.farol);}
   if(e.target.classList.contains('stamp')){e.preventDefault();const ta=row.querySelector('textarea'),n=new Date();
     ta.value+=(ta.value&&!ta.value.endsWith('\n')?'\n':'')+pad(n.getDate())+'/'+pad(n.getMonth()+1)+' '+fH(n)+'- ';ta.focus();}
 });
+$('rows').addEventListener('focusout',e=>{const t=e.target; if(t.classList&&t.classList.contains('sin')){t.hidden=true; const sv=t.closest('.mc').querySelector('.sv'); if(sv) sv.hidden=false;}});
+$('rows').addEventListener('keydown',e=>{if(e.target.classList&&e.target.classList.contains('sin')){if(e.key==='Enter')e.target.blur(); if(e.key==='Escape'){e.target.value=(DATA.find(x=>x.id===+e.target.closest('.row').dataset.id)||{}).senha||'';e.target.blur();}}});
+// inserir paciente manualmente
+$('btnNovo').onclick=()=>{
+  $('nUnid').innerHTML='<option value="">Selecione...</option>'+Object.entries(UNIDADES).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${k}">${esc(v)} (${k})</option>`).join('');
+  $('nCod').innerHTML=[...CODIGOS_FEMUR].map(c=>`<option>${c}</option>`).join('');
+  ['nSetor','nPac','nAt','nIdade','nCart','nConv','nSenha','nSol','nAut','nExe'].forEach(i=>$(i).value=''); $('nRes').value=''; $('nProc').value='FRATURAS DE FEMUR - TRATAMENTO CIRURGICO';
+  $('dlgN').showModal();
+};
+$('nCancel').onclick=()=>$('dlgN').close();
+$('nSave').onclick=async()=>{
+  const fil=$('nUnid').value, pac=$('nPac').value.trim().toUpperCase(), at=$('nAt').value.trim(), aut=$('nAut').value;
+  if(!fil||!pac||!at||!aut) return toast('Preencha unidade, paciente, atendimento e autorização.',true);
+  if(!/^\d+$/.test(at)) return toast('Atendimento deve conter só números.',true);
+  const hj=new Date(), h00=toLocalISO(new Date(hj.getFullYear(),hj.getMonth(),hj.getDate())), dt=v=>v?v+':00':null;
+  const ed=['data_autorizacao']; if($('nSol').value) ed.push('data_solicitacao'); if($('nExe').value) ed.push('data_execucao');
+  const idade=$('nIdade').value, sen=$('nSenha').value.trim().toUpperCase();
+  if(sen) ed.push('senha');
+  const body={atendimento:at,cod_procedimento:$('nCod').value,setor:'',nome_setor:$('nSetor').value.trim().toUpperCase(),
+    filial:Number(fil),nome_filial:unidadeNome(fil,''),paciente:pac,idade:idade!==''?idade+(+idade===1?' ano':' anos'):null,
+    convenio:$('nConv').value.trim()||null,carteira:$('nCart').value.trim()||null,procedimento:$('nProc').value.trim()||null,
+    senha:sen||null,restricao:$('nRes').value||null,fl_urgencia:'S',autorizacao_status:'Autorizado',
+    data_solicitacao:dt($('nSol').value)||h00,data_autorizacao:dt(aut),data_execucao:dt($('nExe').value),datas_editadas:ed.join(',')};
+  try{
+    const res=await fetch(SB_URL+TABLE,{method:'POST',headers:{...H,Prefer:'return=representation'},body:JSON.stringify(body)});
+    if(res.status===409) return toast('Já existe esse atendimento com esse procedimento.',true);
+    if(!res.ok) throw new Error(await res.text());
+    const [novo]=await res.json(); $('dlgN').close(); statusFiltro=''; if(novo) OPEN.add(novo.id);
+    await load(); toast('Paciente inserido: '+pac);
+  }catch(e){toast('Erro ao inserir: '+e.message,true);}
+};
 $('dCp').onclick=()=>copiar($('dlg').dataset.t);$('dX').onclick=()=>$('dlg').close();
 $('dWa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent($('dlg').dataset.t),'_blank');
 const editando=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||$('dlg').open||$('dlgF').open;
