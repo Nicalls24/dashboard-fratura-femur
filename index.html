@@ -130,7 +130,7 @@ body{background:radial-gradient(900px 380px at 62% -60px,#6a0f2a66,transparent),
 .chev{font-size:20px;color:var(--mut);transition:transform .15s;text-align:center}.row.open .chev{transform:rotate(90deg);color:#fff}
 .pbar{height:4px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:5px;max-width:160px}.pbar i{display:block;height:100%;border-radius:3px}
 .rd{display:none;padding:14px 16px 16px;border-top:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025)}.row.open .rd{display:block}
-.rd .g4{display:grid;grid-template-columns:2.2fr 1.2fr 1.2fr .8fr;gap:10px;margin-bottom:10px}
+.rd .g4{display:grid;grid-template-columns:2.2fr 1.2fr 1.2fr .8fr .8fr;gap:10px;margin-bottom:10px}
 .rd .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
 .rd .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .rd .g5{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
@@ -171,7 +171,7 @@ body{background:radial-gradient(900px 380px at 62% -60px,#6a0f2a66,transparent),
   </div>
   <div class="filters"><span class="fl">☰ FILTROS</span>
     <select class="fsel" id="fUnid"><option value="">Todas as Unidades</option></select>
-    <select class="fsel" id="fStatus"><option value="">Todos os Status (4)</option><option value="Fora do Prazo">Fora do prazo</option><option value="Dentro do Prazo">No prazo</option><option value="Pendente">Pendente</option><option value="novos">Pacientes Novos</option></select>
+    <select class="fsel" id="fStatus"><option value="">Todos os Status (4)</option><option value="Fora do Prazo">Fora do prazo</option><option value="Dentro do Prazo">No prazo</option><option value="Pendente">Pendente</option><option value="novos">Pacientes Novos</option><option value="eletivos">Eletivos</option></select>
     <select class="fsel" id="fIdade"><option value="">Idade: Todas</option><option value="60+">Idade: &gt; 60 anos</option><option value="60-">Idade: &lt; 60 anos</option></select>
   </div>
   <div class="fbar">
@@ -347,7 +347,7 @@ function calc(r,now){
 }
 // Regra do farol de acionamento
 function cobranca(r,c,now){
-  const f=r.farol; if(!f) return null;
+  const f=r.farol; if(!f||r.eletivo==='Sim') return null;
   if(PROG.includes(f)){
     const d=D(r.farol_data);
     if(!d) return {k:'inf',t:'Informar data/hora',d:''};
@@ -370,7 +370,7 @@ async function load(){
     DATA=await r.json(); lastLoad=Date.now(); fillMeses(); fillFiltros(); loteNovo=DATA.reduce((m,x)=>x.lote_importacao&&(!m||x.lote_importacao>m)?x.lote_importacao:m,null); render();
   }catch(e){toast('Erro ao carregar: '+e.message,true);}
 }
-function base(mes){ // filtros de data (Regra 3) e busca; o status é aplicado depois
+function base(mes,soEl){ // filtros de data (Regra 3) e busca; o status é aplicado depois
   const ini=$('dIni').value,fim=$('dFim').value,q=$('fBusca').value.trim().toLowerCase(),now=new Date(),un=$('fUnid').value,idf=$('fIdade').value;
   mes=mes===undefined?$('fMes').value:mes;
   return DATA.map(r=>({r,c:calc(r,now)})).filter(({r})=>{
@@ -379,10 +379,12 @@ function base(mes){ // filtros de data (Regra 3) e busca; o status é aplicado d
     if(un&&String(r.filial)!==un) return false;
     if(idf){const a=idadeNum(r); if(a==null) return false; if(idf==='60+'?a<60:a>=60) return false;}
     if(q&&![r.paciente,r.atendimento,r.senha,r.carteira,unidade(r),r.filial].join(' ').toLowerCase().includes(q)) return false;
+    if((r.eletivo==='Sim')!==!!soEl) return false;   // eletivos ficam fora das contagens; só aparecem no filtro Eletivos
     return true;
   });
 }
-const stFilter=x=>!statusFiltro||(statusFiltro==='novos'?isNovo(x.r):x.c.status===statusFiltro);
+const lista=()=>statusFiltro==='eletivos'?base(undefined,true):base().filter(stFilter);
+const stFilter=x=>!statusFiltro||statusFiltro==='eletivos'||(statusFiltro==='novos'?isNovo(x.r):x.c.status===statusFiltro);
 function spark(list,cls){
   const days=[];for(let i=11;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push(iso(d));}
   const m={};list.forEach(x=>{const k=x.r.data_autorizacao&&x.r.data_autorizacao.slice(0,10);if(k)m[k]=(m[k]||0)+1;});
@@ -415,9 +417,10 @@ function render(){
     card('c-amber','Pendente','clock',pe.length,'PENDENTES',pc(pe.length,all.length)+'% dos registros',area(ser(pe),'#ffb020','p')+'<div class="pct">'+pc(pe.length,all.length)+'%</div>')+
     card('c-green','Dentro do Prazo','target',dn.length,'NO PRAZO',pc(dn.length,concl)+'% dos resolvidos',area(ser(dn),'#22e0a0','d')+pbar(pc(dn.length,concl),'linear-gradient(90deg,#22c58a,#3be6a0)'))+
     card('c-red','Fora do Prazo','alert',fo.length,'FORA DO PRAZO',pc(fo.length,concl)+'% dos resolvidos',area(ser(fo),'#ff4d6d','f')+pbar(pc(fo.length,concl),'linear-gradient(90deg,#ff3b63,#ff6b8a)'));
-  const nNovos=DATA.filter(isNovo).length, on=$('fStatus').querySelector('option[value="novos"]'); on.textContent='Pacientes Novos ('+nNovos+')'; if(statusFiltro==='novos'&&!nNovos){statusFiltro='';$('fStatus').value='';}
-  const list=all.filter(stFilter).sort((a,b)=>rank[a.c.status]-rank[b.c.status]||(a.c.espera??9e15)-(b.c.espera??9e15));
-  $('cnt').textContent=list.length+' registros'+(statusFiltro?' · '+(statusFiltro==='novos'?'Pacientes Novos':statusFiltro):'');
+  const nEl=DATA.filter(r=>r.eletivo==='Sim').length, eo=$('fStatus').querySelector('option[value="eletivos"]'); eo.textContent='Eletivos ('+nEl+')'; if(statusFiltro==='eletivos'&&!nEl){statusFiltro='';$('fStatus').value='';}
+  const nNovos=DATA.filter(r=>isNovo(r)&&r.eletivo!=='Sim').length, on=$('fStatus').querySelector('option[value="novos"]'); on.textContent='Pacientes Novos ('+nNovos+')'; if(statusFiltro==='novos'&&!nNovos){statusFiltro='';$('fStatus').value='';}
+  const list=lista().sort((a,b)=>rank[a.c.status]-rank[b.c.status]||(a.c.espera??9e15)-(b.c.espera??9e15));
+  $('cnt').textContent=list.length+' registros'+(statusFiltro?' · '+(statusFiltro==='novos'?'Pacientes Novos':statusFiltro==='eletivos'?'Eletivos':statusFiltro):'');
   if(!list.length){$('rows').innerHTML='<div class="empty">Nenhum paciente para os filtros selecionados.</div>';return;}
   $('rows').innerHTML=list.map(({r,c},i)=>{
     const cls=c.status==='Dentro do Prazo'?'ok':c.status==='Fora do Prazo'?'bad':'pend';
@@ -447,6 +450,7 @@ function render(){
           <div class="mc"><span class="lb">Atendimento</span><span class="mono">${esc(r.atendimento)}</span></div>
           <div class="mc"><span class="lb">Senha</span><span class="mono" style="font-size:13px"><span class="sdot ${/COM/i.test(r.restricao||'')?'c':''}"></span>${esc(r.senha||'—')}</span></div>
           <div class="mc"><span class="lb">Internado</span><select class="intsel ${r.internado==='Sim'?'sim':r.internado==='Não'?'nao':''}"><option value="">—</option><option ${r.internado==='Sim'?'selected':''}>Sim</option><option ${r.internado==='Não'?'selected':''}>Não</option></select></div>
+          <div class="mc"><span class="lb">Eletivo</span><select class="intsel elsel ${r.eletivo==='Sim'?'sim':r.eletivo==='Não'?'nao':''}"><option value="">—</option><option ${r.eletivo==='Sim'?'selected':''}>Sim</option><option ${r.eletivo==='Não'?'selected':''}>Não</option></select></div>
         </div>
         <div class="g3">
           <div><span class="lb">Solicitação</span>${dti('data_solicitacao',c.sol)}</div>
@@ -536,10 +540,10 @@ async function importar(file){
 // exportar todos os dados
 function exportar(){
   if(!DATA.length) return toast('Sem dados para exportar',true);
-  const now=new Date(), cab=['Filial','Unidade','Setor','Atendimento','Paciente','Idade','Carteira usuário','Convênio','Cód. Procedimento','Procedimento','Senha','Restrição','Internado','Autorização (status)','Solicitação','Autorização','Realização','Status do prazo','Tempo em espera','Tempo restante','Farol acionamento','Farol — data/hora','Farol — justificativa manual','Cobrança','Motivo do atraso','Atualização','Última atualização manual'];
+  const now=new Date(), cab=['Filial','Unidade','Setor','Atendimento','Paciente','Idade','Carteira usuário','Convênio','Cód. Procedimento','Procedimento','Senha','Restrição','Internado','Eletivo','Autorização (status)','Solicitação','Autorização','Realização','Status do prazo','Tempo em espera','Tempo restante','Farol acionamento','Farol — data/hora','Farol — justificativa manual','Cobrança','Motivo do atraso','Atualização','Última atualização manual'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"', dt=d=>d?fDT(d):'';
   const lin=DATA.map(r=>{const c=calc(r,now),cb=cobranca(r,c,now);
-    return [r.filial,unidade(r),r.nome_setor,r.atendimento,r.paciente,r.idade,r.carteira,r.convenio,r.cod_procedimento,r.procedimento,r.senha,r.restricao,r.internado,r.autorizacao_status,dt(c.sol),dt(c.aut),dt(c.ex),c.status,c.espera!=null?fDur(c.espera):'',c.rest!=null?(c.rest>=0?fDur(c.rest):'-'+fDur(c.rest)):'',r.farol,r.farol_data?fDT(D(r.farol_data)):'',r.farol_outro,cb?cb.t:'',r.motivo_atraso,r.atualizacao,r.atualizacao_em?fDT(new Date(r.atualizacao_em)):''].map(q).join(';');});
+    return [r.filial,unidade(r),r.nome_setor,r.atendimento,r.paciente,r.idade,r.carteira,r.convenio,r.cod_procedimento,r.procedimento,r.senha,r.restricao,r.internado,r.eletivo,r.autorizacao_status,dt(c.sol),dt(c.aut),dt(c.ex),c.status,c.espera!=null?fDur(c.espera):'',c.rest!=null?(c.rest>=0?fDur(c.rest):'-'+fDur(c.rest)):'',r.farol,r.farol_data?fDT(D(r.farol_data)):'',r.farol_outro,cb?cb.t:'',r.motivo_atraso,r.atualizacao,r.atualizacao_em?fDT(new Date(r.atualizacao_em)):''].map(q).join(';');});
   const blob=new Blob(['\ufeff'+[cab.map(q).join(';'),...lin].join('\r\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='fratura_femur_'+iso(now)+'_'+pad(now.getHours())+pad(now.getMinutes())+'.csv';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast(DATA.length+' registros exportados');
@@ -557,9 +561,10 @@ $('hFull').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();
 function tickAgo(){const m=Math.floor((Date.now()-lastLoad)/60000);$('hAgo').textContent=m<1?'Atualizado agora':'Atualizado há '+m+' min';$('hClock').textContent=fH(new Date());}
 setInterval(tickAgo,30000);
 $('btnImp').onclick=()=>$('file').click();$('file').onchange=e=>{if(e.target.files[0])importar(e.target.files[0]);e.target.value='';};
-$('btnAll').onclick=()=>{const l=base().filter(stFilter);if(!l.length)return toast('Nada para copiar',true);copiar(l.map(x=>msg(x.r,x.c)).join('\n\n━━━━━━━━━━━━━━\n\n'));};
+$('btnAll').onclick=()=>{const l=lista();if(!l.length)return toast('Nada para copiar',true);copiar(l.map(x=>msg(x.r,x.c)).join('\n\n━━━━━━━━━━━━━━\n\n'));};
 $('rows').addEventListener('change',e=>{
-  const t=e.target; if(t.classList.contains('intsel')){patchRow(+t.closest('.row').dataset.id,{internado:t.value||null}).then(render);return;}
+  const t=e.target; if(t.classList.contains('elsel')){patchRow(+t.closest('.row').dataset.id,{eletivo:t.value}).then(render);return;}
+  if(t.classList.contains('intsel')){patchRow(+t.closest('.row').dataset.id,{internado:t.value||null}).then(render);return;}
   if(t.classList.contains('farol')){const id=+t.closest('.row').dataset.id,v=t.value;
     if(!v){patchRow(id,{farol:null,farol_data:null,farol_outro:null}).then(render);return;}
     if(PROG.includes(v)||v==='OUTRO') abrirFarol(id,v); else patchRow(id,{farol:v,farol_data:null,farol_outro:null}).then(render); return;}
