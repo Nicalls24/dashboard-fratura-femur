@@ -334,7 +334,7 @@ const FAROL=['CIRURGIA PROGRAMADA','OPME PROGRAMADO','CIRURGIA EM ABERTO','IMPED
 const PROG=['CIRURGIA PROGRAMADA','OPME PROGRAMADO'];
 const OPEN=new Set();
 let lastLoad=Date.now(), DATA=[], statusFiltro='', loteNovo=null, toastT, fCtx=null;
-const isNovo=r=>!!loteNovo&&r.lote_importacao===loteNovo;
+const isNovo=r=>!!loteNovo&&r.lote_importacao===loteNovo&&!r.data_execucao;   // novo do último upload e ainda sem realização
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,err){const t=$('toast');t.textContent=m;t.className='toast'+(err?' err':'');t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',4000);}
 const D=s=>s?new Date(s):null;
