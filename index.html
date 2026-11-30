@@ -511,7 +511,12 @@ async function importar(file){
     toast('Lendo planilha...');
     const rows=await readXlsx(await file.arrayBuffer());
     const hoje=new Date(); const h00=toLocalISO(new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate()));
-    const {itens,total,urgS}=processar(rows,h00);
+    const proc=processar(rows,h00), {total,urgS}=proc;
+    // a planilha pode trazer a mesma chave (atendimento+procedimento+setor) mais de uma vez; o banco recusa duplicata no mesmo lote → mantém a de autorização mais antiga
+    const uni=new Map(); let nDup=0;
+    proc.itens.forEach(i=>{const k=[i.atendimento,i.cod_procedimento,i.setor].join('|'),a=uni.get(k);
+      if(!a) uni.set(k,i); else {nDup++; if(i.data_autorizacao&&(!a.data_autorizacao||i.data_autorizacao<a.data_autorizacao)) uni.set(k,i);}});
+    const itens=[...uni.values()];
     if(!itens.length){toast('Nenhum paciente de fêmur encontrado ('+urgS+' com Fl.Urgência = S).',true);return;}
     const key=r=>[r.atendimento,r.cod_procedimento,r.setor].join('|'), exist=new Map(DATA.map(r=>[key(r),r]));
     const lote=new Date().toISOString(), grupos={}; let nNovos=0;
@@ -524,7 +529,7 @@ async function importar(file){
       const res=await fetch(SB_URL+TABLE+'?on_conflict=atendimento,cod_procedimento,setor',{method:'POST',headers:{...H,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(lt)});
       if(!res.ok) throw new Error(await res.text()); }
     statusFiltro='';
-    toast(nNovos?nNovos+' paciente(s) NOVO(S) no upload (veja em Status › Pacientes Novos). Total na planilha: '+itens.length:'Nenhum paciente novo. '+itens.length+' atualizados (de '+total+' linhas).');
+    toast(nNovos?nNovos+' paciente(s) NOVO(S) no upload (veja em Status › Pacientes Novos). Total na planilha: '+itens.length:'Nenhum paciente novo. '+itens.length+' atualizados (de '+total+' linhas).'+(nDup?' '+nDup+' duplicado(s) unificado(s).':''));
     await load();
   }catch(e){toast('Erro na importação: '+e.message,true);}
 }
